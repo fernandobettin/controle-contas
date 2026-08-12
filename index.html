@@ -1,1 +1,851 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Contas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Controle de Contas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+  }
+
+  header {
+    background: #1a1a2e;
+    color: white;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  header h1 { font-size: 1.3rem; font-weight: 600; letter-spacing: 0.5px; }
+  header span { font-size: 0.85rem; opacity: 0.6; margin-top: 2px; display: block; }
+
+  .header-tabs { display: flex; gap: 6px; }
+  .header-tab {
+    padding: 7px 16px;
+    border: 1.5px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    background: transparent;
+    color: rgba(255,255,255,0.7);
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .header-tab:hover { border-color: white; color: white; }
+  .header-tab.active { background: white; color: #1a1a2e; border-color: white; }
+
+  .month-nav {
+    display: flex;
+    gap: 6px;
+    padding: 14px 24px;
+    overflow-x: auto;
+    background: white;
+    border-bottom: 1px solid #e8eaf0;
+    scrollbar-width: none;
+  }
+  .month-nav::-webkit-scrollbar { display: none; }
+
+  .month-btn {
+    padding: 7px 14px;
+    border: 1.5px solid #e0e2ea;
+    border-radius: 20px;
+    background: white;
+    color: #555;
+    font-size: 0.82rem;
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .month-btn:hover { border-color: #4a6cf7; color: #4a6cf7; }
+  .month-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+
+  /* ── VIEWS ── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .page { padding: 20px 24px; max-width: 1000px; margin: 0 auto; display: none; }
+  .page.active { display: block; }
+
+  /* ── SUMMARY CARDS ── */
+  .summary-cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .summary-row { display: flex; gap: 10px; }
+  .summary-row .card { flex: 1; }
+
+  .card {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid #eaecf4;
+  }
+  .card .label {
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.8px; color: #888; margin-bottom: 6px;
+  }
+  .card .value { font-size: 1.3rem; font-weight: 700; color: #1a1a2e; }
+
+  .card.total-card { background: #1a1a2e; }
+  .card.total-card .label { color: rgba(255,255,255,0.6); }
+  .card.total-card .value { color: white; }
+
+  .card.divisao-card { background: #4a6cf7; }
+  .card.divisao-card .label { color: rgba(255,255,255,0.7); }
+  .card.divisao-card .value { color: white; }
+
+  /* progress bar inside category summary card */
+  .cat-card-meta { margin-top: 8px; }
+  .prog-bar-bg {
+    height: 5px; background: #eef0f8; border-radius: 99px; overflow: hidden; margin-top: 4px;
+  }
+  .prog-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s; }
+  .prog-ok   { background: #22c55e; }
+  .prog-warn { background: #f59e0b; }
+  .prog-over { background: #ef4444; }
+  .prog-none { background: #d1d5db; }
+  .prog-label { font-size: 0.68rem; color: #aaa; margin-top: 3px; }
+  .prog-label.over { color: #ef4444; font-weight: 600; }
+
+  /* ── DESCONTO ROW ── */
+  .desconto-row {
+    background: white; border-radius: 10px; padding: 12px 16px;
+    margin-bottom: 12px; border: 1px solid #eaecf4;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .desconto-row label { font-size: 0.82rem; color: #555; font-weight: 500; white-space: nowrap; }
+  .desconto-row input {
+    border: 1.5px solid #e0e2ea; border-radius: 8px; padding: 6px 10px;
+    font-size: 0.9rem; width: 130px; outline: none; font-family: inherit;
+  }
+  .desconto-row input:focus { border-color: #4a6cf7; }
+  .desconto-row .saldo-info { margin-left: auto; font-size: 0.85rem; color: #333; }
+  .desconto-row .saldo-info strong { color: #1a1a2e; font-size: 1rem; }
+
+  /* ── CATEGORY GRID ── */
+  .categories-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .cat-section { background: white; border-radius: 12px; border: 1px solid #eaecf4; overflow: hidden; }
+
+  .cat-header {
+    padding: 12px 16px; font-size: 0.78rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cat-header .cat-total { font-size: 0.95rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
+
+  /* progress bar strip — sits flush under the category header */
+  .cat-prog {
+    padding: 8px 16px 10px;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+    background: rgba(255,255,255,0.55);
+  }
+  .cat-prog .prog-bar-bg { height: 7px; border-radius: 99px; background: rgba(0,0,0,0.08); overflow:hidden; }
+  .cat-prog .prog-numbers {
+    display: flex; justify-content: space-between;
+    margin-top: 5px; font-size: 0.72rem; font-weight: 600; opacity: 0.75;
+  }
+  .cat-prog .prog-numbers.over { color: #b91c1c; opacity: 1; }
+
+  .cat-condo   { background: #fde8f0; color: #c2185b; }
+  .cat-mercado { background: #e8fdf0; color: #2e7d32; }
+  .cat-bares   { background: #fdf5e8; color: #e65100; }
+  .cat-viagens { background: #f0e8fd; color: #6a1b9a; }
+  .cat-outros  { background: #e8f0fd; color: #1a237e; }
+
+  .cat-items { padding: 8px 0; }
+  .cat-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 16px; font-size: 0.85rem; border-bottom: 1px solid #f5f5f5;
+  }
+  .cat-item:last-child { border-bottom: none; }
+  .cat-item .desc { color: #444; }
+  .cat-item .val { font-weight: 600; color: #1a1a2e; }
+
+  .cat-add { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px dashed #eaeaf0; }
+  .cat-add input {
+    flex: 1; border: 1.5px solid #e0e2ea; border-radius: 7px;
+    padding: 6px 10px; font-size: 0.8rem; outline: none; font-family: inherit;
+  }
+  .cat-add input:focus { border-color: #4a6cf7; }
+  .cat-add input.val-input { width: 80px; flex: 0 0 80px; }
+  .cat-add button {
+    background: #1a1a2e; color: white; border: none; border-radius: 7px;
+    padding: 6px 12px; font-size: 0.8rem; cursor: pointer; font-weight: 600; transition: opacity 0.15s;
+  }
+  .cat-add button:hover { opacity: 0.8; }
+  .empty { color: #aaa; font-size: 0.82rem; padding: 12px 16px; font-style: italic; }
+
+  /* ── METAS VIEW ── */
+  #view-metas { padding: 20px 24px; max-width: 1000px; margin: 0 auto; }
+
+  .metas-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .metas-header h2 { font-size: 1.05rem; font-weight: 700; }
+  .metas-header p { font-size: 0.82rem; color: #888; margin-top: 2px; }
+
+  .metas-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+
+  .meta-card {
+    background: white; border-radius: 12px; border: 1px solid #eaecf4; padding: 18px;
+  }
+  .meta-card .meta-label {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: #888; margin-bottom: 10px;
+  }
+  .meta-input-row { display: flex; align-items: center; gap: 10px; }
+  .meta-input-row span { font-size: 0.9rem; color: #aaa; }
+  .meta-input-row input {
+    flex: 1; border: 1.5px solid #e0e2ea; border-radius: 8px;
+    padding: 8px 12px; font-size: 1rem; font-weight: 600;
+    outline: none; font-family: inherit; color: #1a1a2e;
+  }
+  .meta-input-row input:focus { border-color: #4a6cf7; }
+
+  /* ── ANUAL PANEL ── */
+  .anual-title { font-size: 1rem; font-weight: 700; margin-bottom: 14px; }
+
+  .anual-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .anual-table th {
+    text-align: left; padding: 8px 12px; font-size: 0.68rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px; color: #888;
+    border-bottom: 2px solid #eaecf4; background: #fafbff;
+  }
+  .anual-table td { padding: 9px 12px; border-bottom: 1px solid #f0f2f8; vertical-align: middle; }
+  .anual-table tr:last-child td { border-bottom: none; }
+  .anual-table tr:hover td { background: #fafbff; }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 0.72rem; font-weight: 700;
+  }
+  .badge-ok   { background: #dcfce7; color: #15803d; }
+  .badge-warn { background: #fef9c3; color: #a16207; }
+  .badge-over { background: #fee2e2; color: #b91c1c; }
+  .badge-none { background: #f1f5f9; color: #94a3b8; }
+
+  .anual-section { background: white; border-radius: 12px; border: 1px solid #eaecf4; overflow: hidden; margin-bottom: 14px; }
+  .anual-section-header {
+    padding: 12px 16px; font-size: 0.78rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px; color: #555;
+    background: #fafbff; border-bottom: 1px solid #eaecf4;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .anual-section-header .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+
+  /* ── iOS SAFE AREA ── */
+  header {
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+  .month-nav {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+  .page, #view-metas {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
+  /* ── MOBILE TOUCH TARGETS ── */
+  @media (max-width: 600px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .page, #view-metas { padding: 14px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+    .summary-row { flex-wrap: wrap; }
+    .summary-row .card { min-width: calc(50% - 5px); }
+    .categories-grid { grid-template-columns: 1fr; }
+    .metas-grid { grid-template-columns: 1fr; }
+    .anual-table { font-size: 0.75rem; }
+    .anual-table th, .anual-table td { padding: 7px 8px; }
+    .cat-add input { font-size: 16px; } /* prevents iOS zoom on focus */
+    .desconto-row input { font-size: 16px; }
+    .meta-input-row input { font-size: 16px; }
+    .month-btn { padding: 9px 14px; } /* bigger touch targets */
+  }
+
+  @media (max-width: 600px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; }
+    .page, #view-metas { padding: 14px; }
+    .summary-row { flex-wrap: wrap; }
+    .categories-grid { grid-template-columns: 1fr; }
+    .metas-grid { grid-template-columns: 1fr; }
+    .anual-table { font-size: 0.75rem; }
+    .anual-table th, .anual-table td { padding: 7px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>💰 Controle de Contas</h1>
+    <span>Gestão de despesas mensais</span>
+  </div>
+  <div class="header-tabs">
+    <button class="header-tab active" onclick="switchView('meses')">Meses</button>
+    <button class="header-tab" onclick="switchView('metas')">🎯 Metas</button>
+  </div>
+</header>
+
+<!-- Month nav (only shown in meses view) -->
+<nav class="month-nav" id="monthNav"></nav>
+
+<!-- MESES VIEW -->
+<div class="view active" id="view-meses">
+  <div id="pages"></div>
+</div>
+
+<!-- METAS VIEW -->
+<div class="view" id="view-metas">
+  <div class="metas-header">
+    <div>
+      <h2>Metas mensais por categoria</h2>
+      <p>Defina um teto de gasto para cada categoria. Vale para todos os meses.</p>
+    </div>
+  </div>
+
+  <div class="metas-grid" id="metasGrid"></div>
+
+  <div class="anual-title">📊 Desempenho por mês</div>
+  <div id="anualPanel"></div>
+</div>
+
+<script>
+const CATS = [
+  { key: 'condo',   label: 'Contas da Casa',      cls: 'cat-condo',   color: '#c2185b', dot: '#f48fb1' },
+  { key: 'mercado', label: 'Mercado',              cls: 'cat-mercado', color: '#2e7d32', dot: '#81c784' },
+  { key: 'bares',   label: 'Bares & Restaurantes', cls: 'cat-bares',   color: '#e65100', dot: '#ffb74d' },
+  { key: 'viagens', label: 'Viagens',              cls: 'cat-viagens', color: '#6a1b9a', dot: '#ce93d8' },
+  { key: 'outros',  label: 'Outros',               cls: 'cat-outros',  color: '#1a237e', dot: '#90caf9' },
+];
+
+const SEED = {
+  'Outubro 25': {
+    agua:    [['CPFL',217.51],['SEAME',55],['VIVO',270]],
+    condo:   [['FABIANA',400]],
+    mercado: [['SÃO MATHEUS',82.05],['ARENA',441.43],['DELTA',204.61],['JAÚ SERVE',130.93],['DELTA',260.71]],
+    bares:   [['BIRA BAR E GRELHA',234],['JARDAN',153.78],['PAI DO BECO',124],['LANCHE',58],['BARN LODGE',266.5],['IFOOD',132.49],['IFOOD',136.45],['JERONIMO',171],['POSISHOW',400],['KOBU',468.6],['ESPETINHOS',121.69],['CAIPIRA',190.3]],
+    viagens: [['PELOTAS - 3/5',264.38],['PELOTAS - 1/2',119.5],['PELOTAS - 1/2',130],['EXCESSO BAGAGEM',170],['EMPORIO GELEI',41.5],['BOTECO DO CRUZ',47.6],['FABRICA DE DOCES',24.5],['LINGUIÇAS',63.05],['CIRCULOS LANCHE',87.8],['EXCESSO BAGAGEM',170],['IFOOD',169.41]],
+    outros:  [['ROBO ASPIRADOR 9/10',279.9],['TERNO 3/3',333],['PRESENTE CASORIO 2/2',224.2],['BUSCA BUSCA - LIVROS',152.64],['DROGAL',165.86],['UBER',116.48],['IFOOD',130.99],['DOCES',95.8]],
+    desconto: 0,
+  },
+  'Novembro 25': {
+    agua:    [['CPFL',273.27],['VIVO',281.78]],
+    condo:   [['FABIANA',400],['LIMPEZA DO AR',250]],
+    mercado: [['DELTA',705],['SAMS',738.68],['MARMITAS',250.67],['PÃO DE AÇUCAR',400.16],['ARENA',625.06],['SÃO MATHEUS',103.43]],
+    bares:   [['FRUTAGURT',96],['IFOOD',152.98],['CLAUDINHOS',272.52],['IFOOD',121.79],['UMAMI',179.5],['IFOOD',106.99]],
+    viagens: [['PELOTAS - 2/2',119.5],['PELOTAS - 2/2',130]],
+    outros:  [['ROBO ASPIRADOR 10/10',279.9],['PELOTAS - 4/5',264.38],['NIKE - CHINELOS - 1/3',233.33]],
+    desconto: 0,
+  },
+  'Dezembro 25': {
+    agua:    [['CPFL',326.65],['VIVO',270],['SEAME',66.63]],
+    condo:   [['FABIANA',400],['SEGURO FIANÇA -1/12',312.5],['SEGURO FIANÇA -1/3',76.68],['ALUGUEL',2500]],
+    mercado: [['DELTA',489.4],['JAÚ SERVE',152.31],['DELTA',273.6],['PÃO DE AÇUCAR',579.72]],
+    bares:   [['ITALIANO',191],['JERONIMO',133],['CAIPIRA',112],['CAIPIRA',137.28],['CAVASOTO',164.79]],
+    viagens: [['PASSAGEM MOC',1193.94]],
+    outros:  [['PELOTAS - 5/5',264.38],['NIKE - CHINELOS - 2/3',233.33],['RIACHUELO - 1/3',107],['DROGAL',300]],
+    desconto: 0,
+  },
+  'Janeiro 26': {
+    agua:    [['CPFL',301.21],['VIVO',270],['SEAME',70]],
+    condo:   [['FABIANA',400],['SEGURO FIANÇA -2/3',76.68],['SEGURO FIANÇA -2/12',312.5],['ALUGUEL',2500],['CONDOMÍNIO',383.82]],
+    mercado: [],
+    bares:   [['CAÇADOR',432.5],['MARAVILHOSO',323.3],['BAR DO JUAREZ',232.2],['IFOOD',126.79],['IFOOD',98.78],['DE SANTA',157.5]],
+    viagens: [],
+    outros:  [['NIKE - CHINELOS - 3/3',233.33],['RIACHUELO - 3/3',107],['',600]],
+    desconto: 0,
+  },
+  'Fevereiro 26': {
+    agua:    [['CPFL',239.77],['VIVO',311.99],['SEAME',73.59]],
+    condo:   [['FABIANA',400],['SEGURO FIANÇA -3/3',76.68],['SEGURO FIANÇA -3/12',312.5],['ALUGUEL',2500],['CONDOMÍNIO',383.82]],
+    mercado: [['DELTA - 04/01',661.05],['SAMS',809.27],['DELTA - 16/01',207.98],['MAX ATACADO',772.86],['DELTA',250.61]],
+    bares:   [['SABOR DA PRAÇA',101.7],['GRAAL',166.1],['JERONIMO',133],['AMO MUITO DOCES',90.99],['BUTECO DE MINAS',345.82],['IFOOD',201.49],['BUTIQUIN DO CELSO',473.29]],
+    viagens: [],
+    outros:  [['NIKE - CHINELOS - 3/3',233.33],['RIACHUELO - 3/3',107],['GIGA - 04/01',117.46],['RIACHUELO - 1/2',204.98]],
+    desconto: 0,
+  },
+  'Março 26': {
+    agua:    [['VIVO',0]],
+    condo:   [['FABIANA',400]],
+    mercado: [['DELTA',155.02]],
+    bares:   [['SHOW',312.4],['COCO BAMBU',168],['ASSEMBLEIA BAR',90.2],['CORINGA BECO',105.09],['MOMO LAMÉN',145.2],['GAIRDIN',246.34]],
+    viagens: [],
+    outros:  [['RIACHUELO - 1/2',204.98],['MALA - 1/7',114.31]],
+    desconto: 0,
+  },
+  'Abril 26': {
+    agua:    [],
+    condo:   [['FABIANA',400]],
+    mercado: [['DELTA',635.71],['OBA',156.21]],
+    bares:   [['MABELLE',185.9],['PIZZA',305.52],['NINETTO',331.09],['CABANA BURGUER',152.55],['MOMO LÁMEN',290],['BOSCO',535.62]],
+    viagens: [['CAMPOS DO JORDÃO',507.45]],
+    outros:  [['MALA - 2/7',114.31]],
+    desconto: 0,
+  },
+  'Maio 26': {
+    agua:    [['VIVO',149]],
+    condo:   [['FABIANA',400]],
+    mercado: [],
+    bares:   [['IFOOD',136.98],['RESERVA CHALEZINHO',100],['IFOOD',185.98],['PECORINO',263.66],['CHALEZINHO',836.04],['REFUGIO DOS CONDES',651.2],['VINICOLA',1003.9],['BADEN BADEN',173.16],['SPINASSI',395.7],['AZEITE SABIÁ',126],['REFUGIO DOS CONDES',501.6],['FLAKES',97.78]],
+    viagens: [['CAMPOS DO JORDÃO',507.45],['TRANSFER VINICOLA',480]],
+    outros:  [['MALA - 3/7',114.31],['ROUPA DA PAÇOCA',138]],
+    desconto: 215,
+  },
+  'Junho 26': {
+    agua:    [['VIVO',149]],
+    condo:   [['FABIANA',200]],
+    mercado: [],
+    bares:   [['BAR PIRACICABA',178.74],['MADERO',177.98],['TEATRO SANTANDER',106],['PAPAROTO',727.72],['54 PARRILA',435],['IFOOD',160.49],['IFOOD',122.85],['IFOOD',146.98],['IFOOD',334.39],['IFOOD',105.63],['CAIPIRA',213.06]],
+    viagens: [['CAMPOS DO JORDÃO',507.45],['JUQUEHY - 1/6',400]],
+    outros:  [['MALA - 4/7',114.31]],
+    desconto: 0,
+  },
+  'Julho 26': {
+    agua:    [['VIVO',149]],
+    condo:   [['FABIANA',200]],
+    mercado: [['PADRÃO',152.92]],
+    bares:   [['PECORINO',245.21],['MANÍ',889.5],['MOMO',168.3],['CABANA',195.7],['HEINEKEN',108],['PARRILA',784.34],['QUITANDINHA',151.5],['BOTECO DO URSO',170.17],['VILA DON PATTO',364],['PARRILA',565.4],['BARZIN DE MINAS',187.72]],
+    viagens: [['CAMPOS DO JORDÃO',507.45],['JUQUEHY - 2/6',400]],
+    outros:  [['MALA - 5/7',114.31],['LEVIS - 1/3',355.88],['CESVET',331]],
+    desconto: 0,
+  },
+  'Agosto 26': {
+    agua:    [],
+    condo:   [['FABIANA',200]],
+    mercado: [['AP. FONDUE',199.98]],
+    bares:   [['EL BIGODON',207],['LEILA',708.51],['MARTINELLI',463.9],['JARDAN',167.34],['DIG XIN',278],['DONA BAUNILHA',99.43],['IFOOD',299.99],['FLAKES',137.68],['BAR DO ITALIANO',175.18],['BARZIN DE MINAS',187.72],['OUTBACK',333.85],['IFOOD',239.9]],
+    viagens: [['JUQUEHY - 3/6',400],['MONTE VERDE 1/2',962.03]],
+    outros:  [['MALA - 6/7',114.31],['LEVIS - 2/3',355.88]],
+    desconto: 0,
+  },
+  'Setembro 26': {
+    agua:    [],
+    condo:   [['FABIANA',200]],
+    mercado: [],
+    bares:   [],
+    viagens: [['JUQUEHY - 4/6',400],['MONTE VERDE 2/2',962.03]],
+    outros:  [['MALA - 7/7',114.31],['LEVIS - 3/3',355.88]],
+    desconto: 0,
+  },
+  'Outubro 26': {
+    agua:    [],
+    condo:   [['FABIANA',200]],
+    mercado: [],
+    bares:   [],
+    viagens: [['JUQUEHY - 5/6',400]],
+    outros:  [],
+    desconto: 0,
+  },
+  'Novembro 26': {
+    agua:    [],
+    condo:   [['FABIANA',200]],
+    mercado: [],
+    bares:   [],
+    viagens: [['JUQUEHY - 6/6',400]],
+    outros:  [],
+    desconto: 0,
+  },
+};
+
+// ── STATE ──
+let data = {};
+let goals = {}; // { condo: 500, mercado: 1500, ... }
+let currentView = 'meses';
+
+try {
+  const saved = localStorage.getItem('controle_contas_v2');
+  data = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(SEED));
+} catch(e) { data = JSON.parse(JSON.stringify(SEED)); }
+
+try {
+  const savedG = localStorage.getItem('controle_contas_goals');
+  goals = savedG ? JSON.parse(savedG) : {};
+} catch(e) { goals = {}; }
+
+const months = Object.keys(data);
+let activeMonth = months[months.length - 1];
+
+function save() {
+  try { localStorage.setItem('controle_contas_v2', JSON.stringify(data)); } catch(e){}
+}
+function saveGoals() {
+  try { localStorage.setItem('controle_contas_goals', JSON.stringify(goals)); } catch(e){}
+}
+
+function catSum(month, cat) {
+  return (data[month][cat] || []).reduce((s,[,v]) => s + (parseFloat(v)||0), 0);
+}
+function monthTotal(month) {
+  return CATS.reduce((s,c) => s + catSum(month, c.key), 0);
+}
+function fmt(v) {
+  return 'R$ ' + (parseFloat(v)||0).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+// ── PROGRESS BAR HTML ──
+function progBar(spent, goal, extraClass='') {
+  if (!goal || goal <= 0) return '';
+  const pct = Math.min((spent / goal) * 100, 100);
+  const over = spent > goal;
+  const warn = !over && pct >= 80;
+  const cls = over ? 'prog-over' : warn ? 'prog-warn' : 'prog-ok';
+  return `<div class="cat-card-meta ${extraClass}">
+    <div class="prog-bar-bg"><div class="prog-bar-fill ${cls}" style="width:${pct}%"></div></div>
+    <span class="prog-label ${over ? 'over' : ''}">${over ? 'Estourou ' + fmt(spent-goal) : 'Meta: ' + fmt(goal) + ' · Restam ' + fmt(goal-spent)}</span>
+  </div>`;
+}
+
+// ── CATEGORY PROGRESS BAR (strip under header) ──
+function catProgBar(spent, goal) {
+  if (!goal || goal <= 0) return '';
+  const pct = Math.min((spent / goal) * 100, 100);
+  const over = spent > goal;
+  const warn = !over && pct >= 80;
+  const cls = over ? 'prog-over' : warn ? 'prog-warn' : 'prog-ok';
+  const leftLabel = over
+    ? `<span>⚠ Estourou ${fmt(spent - goal)}</span>`
+    : `<span>${pct.toFixed(0)}% da meta</span>`;
+  const rightLabel = over
+    ? `<span>${fmt(spent)} / ${fmt(goal)}</span>`
+    : `<span>Restam ${fmt(goal - spent)}</span>`;
+  return `<div class="cat-prog">
+    <div class="prog-bar-bg"><div class="prog-bar-fill ${cls}" style="width:${pct}%"></div></div>
+    <div class="prog-numbers ${over ? 'over' : ''}">${leftLabel}${rightLabel}</div>
+  </div>`;
+}
+
+// ── VIEW SWITCH ──
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll('.header-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && v==='meses') || (i===1 && v==='metas'));
+  });
+  document.getElementById('view-meses').classList.toggle('active', v==='meses');
+  document.getElementById('view-metas').classList.toggle('active', v==='metas');
+  document.getElementById('monthNav').style.display = v==='meses' ? 'flex' : 'none';
+  if (v === 'metas') renderMetas();
+}
+
+// ── RENDER METAS VIEW ──
+function renderMetas() {
+  const grid = document.getElementById('metasGrid');
+  grid.innerHTML = CATS.map(cat => {
+    const g = goals[cat.key] || '';
+    return `<div class="meta-card">
+      <div class="meta-label">${cat.label}</div>
+      <div class="meta-input-row">
+        <span>R$</span>
+        <input type="number" placeholder="Sem meta" value="${g}" step="50"
+          oninput="setGoal('${cat.key}', this.value)" />
+      </div>
+    </div>`;
+  }).join('');
+
+  renderAnual();
+}
+
+function setGoal(key, val) {
+  const v = parseFloat(val);
+  if (v > 0) goals[key] = v; else delete goals[key];
+  saveGoals();
+  renderAnual();
+  // also refresh month pages so progress bars update
+  renderPages();
+}
+
+// ── ANUAL PANEL ──
+function renderAnual() {
+  const panel = document.getElementById('anualPanel');
+  if (!panel) return;
+
+  const catsWithGoal = CATS.filter(c => goals[c.key] > 0);
+  if (catsWithGoal.length === 0) {
+    panel.innerHTML = '<div class="empty" style="padding:20px 0;">Nenhuma meta definida ainda. Defina metas acima para ver o desempenho anual.</div>';
+    return;
+  }
+
+  panel.innerHTML = catsWithGoal.map(cat => {
+    const goal = goals[cat.key];
+    const rows = months.map(m => {
+      const spent = catSum(m, cat.key);
+      const pct = goal > 0 ? (spent / goal) * 100 : 0;
+      const over = spent > goal;
+      const warn = !over && pct >= 80;
+      const badge = goal <= 0
+        ? `<span class="badge badge-none">Sem meta</span>`
+        : over
+          ? `<span class="badge badge-over">+${fmt(spent - goal)}</span>`
+          : warn
+            ? `<span class="badge badge-warn">${pct.toFixed(0)}%</span>`
+            : `<span class="badge badge-ok">${pct.toFixed(0)}%</span>`;
+
+      const fill = goal > 0 ? Math.min(pct, 100) : 0;
+      const barCls = over ? 'prog-over' : warn ? 'prog-warn' : goal > 0 ? 'prog-ok' : 'prog-none';
+
+      return `<tr>
+        <td style="font-weight:500;color:#333;">${m}</td>
+        <td>${fmt(spent)}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="prog-bar-bg" style="flex:1;min-width:60px;">
+              <div class="prog-bar-fill ${barCls}" style="width:${fill}%"></div>
+            </div>
+            ${badge}
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    return `<div class="anual-section">
+      <div class="anual-section-header">
+        <div class="dot" style="background:${cat.dot}"></div>
+        ${cat.label} — Meta: ${fmt(goal)}/mês
+      </div>
+      <table class="anual-table">
+        <thead><tr>
+          <th>Mês</th><th>Gasto</th><th>Desempenho</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+  }).join('');
+}
+
+// ── RENDER MONTHS ──
+function render() {
+  const nav = document.getElementById('monthNav');
+  nav.innerHTML = '';
+
+  months.forEach(m => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;display:inline-flex;';
+
+    const btn = document.createElement('button');
+    btn.className = 'month-btn' + (m === activeMonth ? ' active' : '');
+    btn.textContent = m;
+    btn.onclick = () => { activeMonth = m; render(); };
+
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = 'Excluir mês';
+    del.style.cssText = 'position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;background:#999;color:white;border:none;cursor:pointer;font-size:9px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;z-index:1;opacity:0;transition:opacity 0.15s;';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      if (!confirm('Excluir "' + m + '"?')) return;
+      const idx = months.indexOf(m);
+      months.splice(idx, 1);
+      delete data[m];
+      if (activeMonth === m) activeMonth = months[Math.max(0, idx - 1)];
+      save();
+      render();
+    };
+    wrap.onmouseenter = () => del.style.opacity = '1';
+    wrap.onmouseleave = () => del.style.opacity = '0';
+    wrap.appendChild(btn);
+    wrap.appendChild(del);
+    nav.appendChild(wrap);
+  });
+
+  const addBtn = document.createElement('button');
+  addBtn.className = 'month-btn';
+  addBtn.textContent = '+ Mês';
+  addBtn.onclick = addMonth;
+  nav.appendChild(addBtn);
+
+  renderPages();
+
+  months.forEach(m => {
+    const inp = document.getElementById('desconto-' + m);
+    if (inp) {
+      inp.value = data[m].desconto || 0;
+      inp.oninput = () => {
+        data[m].desconto = parseFloat(inp.value) || 0;
+        save();
+        updateSaldo(m);
+      };
+    }
+  });
+}
+
+function renderPages() {
+  const pages = document.getElementById('pages');
+  pages.innerHTML = '';
+  months.forEach(m => {
+    const page = document.createElement('div');
+    page.className = 'page' + (m === activeMonth ? ' active' : '');
+    page.id = 'page-' + m;
+    page.innerHTML = buildPage(m);
+    pages.appendChild(page);
+  });
+
+  months.forEach(m => {
+    const inp = document.getElementById('desconto-' + m);
+    if (inp) {
+      inp.value = data[m].desconto || 0;
+      inp.oninput = () => {
+        data[m].desconto = parseFloat(inp.value) || 0;
+        save();
+        updateSaldo(m);
+      };
+    }
+  });
+}
+
+function buildPage(m) {
+  const total = monthTotal(m);
+  const divisao = total / 2;
+  const desconto = data[m].desconto || 0;
+  const saldo = divisao - desconto;
+
+  const catCards = CATS.map(c => {
+    const spent = catSum(m, c.key);
+    const goal = goals[c.key];
+    const prog = goal ? progBar(spent, goal) : '';
+    return `<div class="card">
+      <div class="label">${c.label.split('&')[0].trim()}</div>
+      <div class="value" id="cat-sum-${m}-${c.key}">${fmt(spent)}</div>
+      ${prog}
+    </div>`;
+  }).join('');
+
+  const catsHtml = CATS.map(cat => {
+    const items = data[m][cat.key] || [];
+    const sum = items.reduce((s,[,v])=>s+(parseFloat(v)||0),0);
+    const goal = goals[cat.key];
+    const progHtml = goal ? catProgBar(sum, goal) : '';
+
+    const itemsHtml = items.length
+      ? items.map(([desc,val],i) =>
+          `<div class="cat-item">
+            <span class="desc">${desc||'—'}</span>
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span class="val">${fmt(val)}</span>
+              <button onclick="removeItem('${m}','${cat.key}',${i})" style="background:none;border:none;color:#ccc;cursor:pointer;font-size:1rem;line-height:1;padding:0;" title="Remover">×</button>
+            </span>
+          </div>`).join('')
+      : `<div class="empty">Nenhum lançamento</div>`;
+
+    return `<div class="cat-section">
+      <div class="cat-header ${cat.cls}">
+        <span>${cat.label}</span>
+        <span class="cat-total">${fmt(sum)}</span>
+      </div>
+      ${progHtml}
+      <div class="cat-items">${itemsHtml}</div>
+      <div class="cat-add">
+        <input type="text" placeholder="Descrição" id="desc-${m}-${cat.key}">
+        <input type="number" placeholder="R$" class="val-input" id="val-${m}-${cat.key}" step="0.01">
+        <button onclick="addItem('${m}','${cat.key}')">+</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="summary-cards">
+      <div class="summary-row">
+        <div class="card total-card">
+          <div class="label">Total do Mês</div>
+          <div class="value" id="total-${m}">${fmt(total)}</div>
+        </div>
+        <div class="card divisao-card">
+          <div class="label">Divisão (50%)</div>
+          <div class="value" id="divisao-${m}">${fmt(divisao)}</div>
+        </div>
+      </div>
+      <div class="summary-row">${catCards}</div>
+    </div>
+    <div class="desconto-row">
+      <label>Valor a descontar:</label>
+      <input type="number" id="desconto-${m}" placeholder="0,00" step="0.01">
+      <span class="saldo-info">Saldo final: <strong id="saldo-${m}">${fmt(saldo)}</strong></span>
+    </div>
+    <div class="categories-grid">${catsHtml}</div>
+  `;
+}
+
+function updateSaldo(m) {
+  const total = monthTotal(m);
+  const divisao = total / 2;
+  const desconto = data[m].desconto || 0;
+  const saldo = divisao - desconto;
+  const el = document.getElementById('saldo-' + m); if (el) el.textContent = fmt(saldo);
+  const dEl = document.getElementById('divisao-' + m); if (dEl) dEl.textContent = fmt(divisao);
+  const tEl = document.getElementById('total-' + m); if (tEl) tEl.textContent = fmt(total);
+  CATS.forEach(c => {
+    const cEl = document.getElementById('cat-sum-' + m + '-' + c.key);
+    if (cEl) cEl.textContent = fmt(catSum(m, c.key));
+  });
+}
+
+function addItem(month, cat) {
+  const desc = (document.getElementById('desc-' + month + '-' + cat)?.value || '').trim().toUpperCase();
+  const val = parseFloat(document.getElementById('val-' + month + '-' + cat)?.value || 0);
+  if (!desc || !val) return;
+  if (!data[month][cat]) data[month][cat] = [];
+  data[month][cat].push([desc, val]);
+  save();
+  render();
+}
+
+function removeItem(month, cat, idx) {
+  data[month][cat].splice(idx, 1);
+  save();
+  render();
+}
+
+function addMonth() {
+  const name = prompt('Nome do novo mês (ex: Dezembro 26):');
+  if (!name || !name.trim()) return;
+  const key = name.trim();
+  if (data[key]) { alert('Mês já existe!'); return; }
+  data[key] = { agua:[], condo:[], mercado:[], bares:[], viagens:[], outros:[], desconto:0 };
+  months.push(key);
+  activeMonth = key;
+  save();
+  render();
+}
+
+render();
+switchView('meses');
+
+setTimeout(() => {
+  const active = document.querySelector('.month-btn.active');
+  if (active) active.scrollIntoView({ inline:'center', block:'nearest' });
+}, 50);
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
 
