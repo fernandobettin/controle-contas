@@ -2,7 +2,7 @@
   "name": "Controle de Contas",
   "short_name": "Contas",
   "description": "Gestão de despesas mensais por categoria",
-  "start_url": "./controle_de_contas.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f0f2f5",

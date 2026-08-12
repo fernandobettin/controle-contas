@@ -1,7 +1,7 @@
 const CACHE = 'controle-contas-v1';
 
 const ASSETS = [
-  './controle_de_contas.html',
+  './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
